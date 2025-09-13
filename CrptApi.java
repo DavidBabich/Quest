@@ -17,42 +17,20 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
 
-/**
- * CrptApi — потокобезопасный клиент Честного знака с блокирующим ограничением запросов.
- * Реализован единственный метод: создание документа ввода в оборот для товаров РФ.
- *
- * В реализации умышленно не используются внешние зависимости (HTTP/JSON — стандартная библиотека).
- */
 public final class CrptApi {
 
     private final String baseUrl;
     private final RateLimiter rateLimiter;
-
-    /**
-     * @param timeUnit  интервал ограничения (секунды, минуты и т.д.)
-     * @param requestLimit максимальное количество запросов на указанный интервал
-     */
     public CrptApi(TimeUnit timeUnit, int requestLimit) {
         this("https://ismp.crpt.ru/api/v3", timeUnit, requestLimit);
     }
 
-    /**
-     * Расширяемый конструктор с возможностью переопределить базовый URL (напр., для тестов).
-     */
     public CrptApi(String baseUrl, TimeUnit timeUnit, int requestLimit) {
         if (requestLimit <= 0) throw new IllegalArgumentException("requestLimit must be > 0");
         this.baseUrl = Objects.requireNonNull(baseUrl, "baseUrl");
         this.rateLimiter = new RateLimiter(timeUnit, requestLimit);
     }
 
-    /**
-     * Создать документ ввода в оборот (РФ).
-     * Блокируется при превышении лимита, пока запрос не станет допустимым.
-     *
-     * @param document Java-объект документа согласно API для ввод в оборот РФ
-     * @param signature Подпись в виде строки (ожидается base64, как того требует API)
-     * @return HTTP-ответ тела как строка (можно адаптировать под DTO при расширении)
-     */
     public String createDocument(Document document, String signature) throws IOException, InterruptedException {
         Objects.requireNonNull(document, "document");
         Objects.requireNonNull(signature, "signature");
@@ -66,7 +44,6 @@ public final class CrptApi {
     }
 
     private static String urlEncode(String value) {
-        // Простая percent-encoding через java.net.URLEncoder
         try {
             return java.net.URLEncoder.encode(value, StandardCharsets.UTF_8.name());
         } catch (Exception e) {
@@ -107,13 +84,12 @@ public final class CrptApi {
         }
     }
 
-    // Потокобезопасный блокирующий оконный лимитер запросов
     private static final class RateLimiter {
         private final long windowNanos;
         private final int requestLimit;
         private final ReentrantLock lock = new ReentrantLock();
         private final Condition notFull = lock.newCondition();
-        private final Deque<Long> timestamps = new ArrayDeque<>(); // наносекунды
+        private final Deque<Long> timestamps = new ArrayDeque<>(); 
 
         RateLimiter(TimeUnit unit, int requestLimit) {
             this.windowNanos = unit.toNanos(1);
@@ -152,7 +128,7 @@ public final class CrptApi {
         }
     }
 
-    // Минимальная JSON-сериализация для DTO ниже (без внешних зависимостей)
+    // JSON-сериализация для DTO 
     private static final class Json {
         static String serialize(Document doc) {
             StringBuilder sb = new StringBuilder();
@@ -238,18 +214,18 @@ public final class CrptApi {
 
     // DTO ниже — упрощённые структуры согласно документации ЧЗ для ввод в оборот РФ
     public static final class Document {
-        public Description description; // вложенный объект
+        public Description description;          
         public String doc_id;
         public String doc_status;
-        public String doc_type; // например, "LP_INTRODUCE_GOODS"
+        public String doc_type;          
         public boolean importRequest;
         public String owner_inn;
         public String participant_inn;
         public String producer_inn;
-        public String production_date; // ISO-8601 yyyy-MM-dd
-        public String production_type; // "OWN_PRODUCTION"
+        public String production_date;          
+        public String production_type;          
         public List<Product> products = new ArrayList<>();
-        public String reg_date; // yyyy-MM-dd
+        public String reg_date;          
         public String reg_number;
     }
 
@@ -259,23 +235,15 @@ public final class CrptApi {
 
     public static final class Product {
         public String certificate_document;
-        public String certificate_document_date; // yyyy-MM-dd
+        public String certificate_document_date;          
         public String certificate_document_number;
         public String owner_inn;
         public String producer_inn;
-        public String production_date; // yyyy-MM-dd
+        public String production_date;          
         public String tnved_code;
         public String uit_code;
         public String uitu_code;
     }
-
-    /**
-     * Пример использования:
-     * CrptApi api = new CrptApi(TimeUnit.SECONDS, 5);
-     * CrptApi.Document doc = new CrptApi.Document();
-     * // ... заполнить doc ...
-     * String resp = api.createDocument(doc, Base64.getEncoder().encodeToString(new byte[]{1,2,3}));
-     */
 }
 
 
